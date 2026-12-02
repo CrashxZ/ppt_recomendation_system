@@ -236,7 +236,7 @@ td:first-child{font-family:var(--f-body)}
     <div class="ptitle"><h3>The idea in one picture</h3><span class="kicker">Click any box for details</span></div>
     <p class="note" style="margin:-4px 0 12px;font-size:13px;color:var(--ink-2);max-width:80ch">We want to predict useful trajectory information without giving away private attributes like location.</p>
     <div class="ov">
-      <div class="dial"><div class="node" data-jump="lamSeg"><div class="k">Privacy dial</div><div class="seg" id="ovDial"></div></div></div>
+      <div class="dial"><div class="node"><div class="k" id="modelLabel">Model</div><div class="seg" id="modelSelect" role="group" aria-labelledby="modelLabel"></div></div></div>
       <div class="ds"><button type="button" class="node" data-jump="sceneTitle"><div class="k">1 · The data</div><div class="t">NGSIM dataset</div><div class="d" id="ovData"></div></button></div>
       <div class="arrow a1" aria-hidden="true"><svg width="40" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="currentColor" stroke-width="2"/><path d="M30 2 L38 7 L30 12 Z" fill="currentColor"/></svg></div>
       <div class="algo"><button type="button" class="node" data-jump="trainBox"><div class="k">2 · The model</div><div class="t" id="ovAlgoT">TAPPFL</div><div class="d" id="ovAlgo"></div></button></div>
@@ -263,12 +263,6 @@ td:first-child{font-family:var(--f-body)}
       <div class="ctl">
         <span class="lab" id="sceneLab">Vehicle</span>
         <div class="scenes" id="sceneList" role="group" aria-labelledby="sceneLab"></div>
-        <div style="margin-top:8px"><button class="btn" id="hardBtn" type="button">Show challenging example</button></div>
-      </div>
-      <div class="ctl">
-        <span class="lab">Privacy objective weight λ</span>
-        <div class="seg stack" id="lamSeg" role="group" aria-label="Privacy objective weight"></div>
-        <p class="note" style="margin:6px 0 0">Only trained settings are selectable. λ weights the adversarial privacy term; it is not a privacy guarantee.</p>
       </div>
       <div class="ctl">
         <span class="lab">Prediction horizon</span>
@@ -351,11 +345,8 @@ td:first-child{font-family:var(--f-body)}
   </div>
 
   <section class="panel" id="trainBox" aria-label="Training loss">
-    <div class="ptitle"><h3 id="trainTitle">Training loss</h3>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="phase-step num" id="trainStep"></span><button class="btn" id="replayBtn" type="button">Replay training</button></div></div>
-    <div class="chartbox" id="trainChart"></div>
-    <div class="legend" id="trainLegend" style="margin-top:6px"></div>
-    <p class="note" id="trainNote" style="margin:6px 0 0"></p>
+    <div class="ptitle"><h3>Training history</h3></div>
+    <div id="trainChart"></div>
   </section>
 
 </div>
@@ -368,7 +359,7 @@ const D = JSON.parse(document.getElementById('pg-data').textContent);
 const MKEYS = D.model_order;               // e.g. ["fl","tappfl"]
 const M = D.models;
 const LOC = D.meta.locations;              // ["US-101","I-80"]
-const MAN = [["keep","Keep lane"],["left","Change left"],["right","Change right"]];
+const MAN = [["keep","Keep lane"],["shift","Lane shift"]];
 const fmt = (v,d=1)=> (v==null||isNaN(v))?'–':Number(v).toFixed(d);
 const pct = (v,d=1)=> fmt(v*100,d)+'%';
 const $ = id=>document.getElementById(id);
@@ -376,10 +367,10 @@ const css = n=>getComputedStyle(document.documentElement).getPropertyValue(n).tr
 const colVar = k=> M[k].color==='fl'?'--fl':'--tp';
 const softVar = k=> M[k].color==='fl'?'--fl-soft':'--tp-soft';
 
-const state = {man:'keep', idx:0, model: MKEYS[MKEYS.length-1], compare:true, h:5, t:-3, playing:true, unc:false, hardPtr:0};
+const state = {man:'keep', idx:0, model: MKEYS[MKEYS.length-1], compare:true, h:5, t:-3, playing:true, unc:false};
 const saveUI=()=>{};
 
-function scenesFor(man){ return D.scenes.filter(s=>s.maneuver===man); }
+function scenesFor(man){ return D.scenes.filter(s=>(s.maneuver==='keep'?'keep':'shift')===man); }
 function scene(){ const l=scenesFor(state.man); return l[Math.min(state.idx,l.length-1)]; }
 function shownModels(){ return state.compare ? MKEYS : [state.model]; }
 
@@ -396,13 +387,8 @@ const swatch = k=>`<svg width="22" height="8" aria-hidden="true"><line x1="1" y1
 function renderControls(){
   $('manSeg').innerHTML = MAN.map(([k,l])=>`<button type="button" data-man="${k}" aria-pressed="${state.man===k}">${l}</button>`).join('');
   const list = scenesFor(state.man);
-  $('sceneList').innerHTML = list.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===state.idx}" class="${s.challenging?'hard':''}" title="${s.loc}${s.challenging?' · challenging':''}">${i+1}</button>`).join('');
+  $('sceneList').innerHTML = list.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===state.idx}" class="${s.challenging?'hard':''}" title="${s.loc} · ${s.maneuver}">${i+1}${s.maneuver!=='keep'?' · '+s.maneuver:''}</button>`).join('');
   $('sceneLab').textContent = `Vehicle (${list.length} in this scenario)`;
-  const stops = D.lambda_stops;
-  $('lamSeg').innerHTML = stops.map(st=>{
-    if(!st.model) return `<button type="button" disabled title="Not trained yet"><span>${st.label}</span><small>not trained yet</small></button>`;
-    return `<button type="button" data-model="${st.model}" aria-pressed="${state.model===st.model}"><span>${st.label}</span><small>${st.sub||''}</small></button>`;
-  }).join('');
   $('horSeg').innerHTML = [1,2,3,4,5].map(h=>`<button type="button" data-h="${h}" aria-pressed="${state.h===h}">${h} s</button>`).join('');
   const c=$('cmpBtn'); c.setAttribute('aria-pressed',state.compare); c.classList.toggle('primary',state.compare);
   c.textContent = state.compare ? 'Comparing FL and TAPPFL' : 'Compare: Before / After TAPPFL';
@@ -414,7 +400,6 @@ document.addEventListener('click',e=>{
   else if(b.dataset.model){ state.model=b.dataset.model; updateAll(); }
   else if(b.dataset.h){ state.h=+b.dataset.h; saveUI(); updateAll(); }
   else if(b.id==='cmpBtn'){ state.compare=!state.compare; updateAll(); }
-  else if(b.id==='hardBtn'){ const hard=D.scenes.filter(s=>s.challenging); if(!hard.length) return; const s=hard[state.hardPtr%hard.length]; state.hardPtr++; state.man=s.maneuver; state.idx=scenesFor(s.maneuver).indexOf(s); restart(); }
   else if(b.id==='playBtn'){ state.playing=!state.playing; if(state.playing && state.t>=state.h+0.01) state.t=-3; hold=0; b.textContent=state.playing?'Pause':'Play'; }
 });
 $('scrub').addEventListener('input',e=>{state.t=+e.target.value; state.playing=false; $('playBtn').textContent='Play';});
@@ -545,14 +530,14 @@ function restart(){ state.t=-3; hold=0; state._wrap=false; state.playing=true; $
 /* ---------- scene text ---------- */
 function renderSceneText(){
   const s=scene(); const list=scenesFor(state.man);
-  $('sceneTitle').textContent = `${MAN.find(m=>m[0]===state.man)[1]} · vehicle ${state.idx+1} of ${list.length}${s.challenging?' · challenging':''}`;
+  $('sceneTitle').textContent = `${MAN.find(m=>m[0]===state.man)[1]} · vehicle ${state.idx+1} of ${list.length}${s.maneuver!=='keep'?' · '+s.maneuver:''}`;
   const show=shownModels();
   $('legend').innerHTML = `<span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--ink-3)" stroke-width="3"/></svg>Past 3 s</span><span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--ink)" stroke-width="3"/></svg>Actual future</span>` + show.map(k=>`<span>${swatch(k)}${M[k].short} prediction</span>`).join('') + `<span><svg width="16" height="10"><rect x="1" y="1" width="14" height="8" rx="2" fill="var(--base)" opacity=".6"/></svg>Nearby cars (real paths)</span>`;
   const v=speed(s);
   $('facts').innerHTML = [
     ['Recorded on', `${shield(s.loc)} ${s.loc}</div><div class="note">hidden from the attacker`],
     ['Speed at t = 0', `<span class="num">${fmt(v,1)} m/s</span> <span class="note">(${fmt(v*2.23694,0)} mph)</span>`],
-    ['Maneuver', MAN.find(m=>m[0]===s.maneuver)[1]],
+    ['Maneuver', s.maneuver !== 'keep' ? 'Lane shift · ' + s.maneuver : 'Keep lane'],
     ['NGSIM id', `<span class="num">veh ${s.veh_id} · frame ${s.frame}</span>`],
   ].map(([k,v])=>`<div class="fact"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const ex = view? (view.sy/view.sx):1;
@@ -665,74 +650,6 @@ function renderScatter(){
   $('scatNote').innerHTML = `Down and to the left is better. Each point is one trained, evaluated model; nothing is interpolated between them. ${D.scatter_note||''}`;
 }
 
-/* ---------- training strip ---------- */
-function lineChart(box, ch){
-  const w=Math.max(240,box.clientWidth||300), hgt=150, L=40, R=12, T=10, B=26;
-  const xs=ch.x; const all=ch.series.flatMap(s=>s.values.filter(v=>v!=null));
-  let y0=Math.min(...all), y1=Math.max(...all); const pad=(y1-y0)*0.12||0.05; y0-=pad; y1+=pad;
-  if(ch.y_range){ y0=ch.y_range[0]; y1=ch.y_range[1]; }
-  const X=v=>L+(v-xs[0])/((xs[xs.length-1]-xs[0])||1)*(w-L-R), Yf=v=>T+(y1-v)/(y1-y0)*(hgt-T-B);
-  let s=`<svg width="100%" viewBox="0 0 ${w} ${hgt}" role="img" aria-label="${ch.title}">`;
-  for(let i=0;i<=3;i++){ const v=y0+(y1-y0)*i/3; s+=`<line class="gridl" x1="${L}" x2="${w-R}" y1="${Yf(v)}" y2="${Yf(v)}"/><text class="tick" x="${L-5}" y="${Yf(v)+3}" text-anchor="end">${ch.pct?(v*100).toFixed(0)+'%':(Math.abs(v)>=100?v.toFixed(0):v.toFixed(Math.abs(y1-y0)<1?2:1))}</text>`; }
-  const xstep=Math.max(1,Math.ceil(xs.length/8));
-  xs.forEach((x,i)=>{ if(i%xstep===0||i===xs.length-1) s+=`<text class="tick" x="${X(x)}" y="${hgt-B+14}" text-anchor="middle">${x}</text>`; });
-  s+=`<text x="${w-R}" y="${hgt-2}" text-anchor="end">${ch.x_label||'round'}</text>`;
-  if(ch.ref!=null) s+=`<line x1="${L}" x2="${w-R}" y1="${Yf(ch.ref)}" y2="${Yf(ch.ref)}" stroke="var(--ink-2)" stroke-dasharray="3 3"/><text x="${L+4}" y="${Yf(ch.ref)-4}">${ch.ref_label||''}</text>`;
-  ch.series.forEach(se=>{ const d=se.values.map((v,i)=>v==null?null:`${X(xs[i])},${Yf(v)}`).filter(Boolean).join(' L'); s+=`<path d="M${d}" fill="none" stroke="var(${se.color})" stroke-width="2" ${se.dash?'stroke-dasharray="5 3"':''}/>`; const li=se.values.length-1; if(se.values[li]!=null) s+=`<circle cx="${X(xs[li])}" cy="${Yf(se.values[li])}" r="3.5" fill="var(${se.color})"/>`; });
-  s+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${hgt-B}" stroke="var(--ink-3)" visibility="hidden"/><rect x="${L}" y="${T}" width="${w-L-R}" height="${hgt-T-B}" fill="transparent" class="hit"/></svg>`;
-  box.innerHTML=s; const tip=tipper(box); const hit=box.querySelector('.hit'), xh=box.querySelector('.xh');
-  hit.addEventListener('mousemove',e=>{ const bb=box.querySelector('svg').getBoundingClientRect(); const sc=w/bb.width; const mx=(e.clientX-bb.left)*sc; let bi=0,bd=1e9; xs.forEach((x,i)=>{const d=Math.abs(X(x)-mx); if(d<bd){bd=d;bi=i;}}); xh.setAttribute('x1',X(xs[bi])); xh.setAttribute('x2',X(xs[bi])); xh.setAttribute('visibility','visible');
-    placeTip(box,tip,`${ch.x_label||'Round'} ${xs[bi]}<br>`+ch.series.map(se=>`<span style="color:var(${se.color})">■</span> ${se.name}: <b>${se.values[bi]==null?'–':(ch.pct?(se.values[bi]*100).toFixed(1)+'%':se.values[bi].toFixed(4))}</b>`).join('<br>'), X(xs[bi])/sc, e.clientY-bb.top); });
-  hit.addEventListener('mouseleave',()=>{tip.hidden=true; xh.setAttribute('visibility','hidden');});
-  return s;
-}
-let trainMax=Infinity, trainAnim=null, trainHot=-1;
-function trainRun(){ const R=(D.train_clients&&D.train_clients.runs)||{}; return R[state.model] ? [state.model,R[state.model]] : (Object.keys(R).length?[Object.keys(R)[0],R[Object.keys(R)[0]]]:[null,null]); }
-function renderTraining(){
-  const box=$('trainChart'); const [rk,run]=trainRun();
-  if(!run){ box.innerHTML=`<p class="note" style="margin:0">${D.training_empty||'Training loss history not loaded yet.'}</p>`; $('replayBtn').hidden=true; $('trainStep').hidden=true; return; }
-  $('replayBtn').hidden=false; $('trainStep').hidden=false;
-  $('trainTitle').textContent = `Training loss · ${M[rk]?M[rk].label:run.name}`;
-  const all=[...run.clients.flat().filter(Boolean), ...run.global]; const xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
-  const xmax=Math.max(...xs), xmin=Math.min(...xs,0); let ymax=Math.max(...ys), ymin=Math.min(0,...ys);
-  const w=Math.max(300,box.clientWidth||800), hgt=300, L=58, R=14, T=12, B=30;
-  const LOG=!!run.log && ymin>=0; let lmin=0,lmax=1;
-  if(LOG){ const pos=ys.filter(v=>v>0); lmin=Math.floor(Math.log10(Math.min(...pos))); lmax=Math.ceil(Math.log10(ymax)); }
-  const X=v=>L+(v-xmin)/(xmax-xmin||1)*(w-L-R), Y=v=>LOG? T+(lmax-Math.log10(Math.max(v,Math.pow(10,lmin))))/(lmax-lmin)*(hgt-T-B) : T+(ymax-v)/(ymax-ymin||1)*(hgt-T-B);
-  const nice=(m)=>{const p=Math.pow(10,Math.floor(Math.log10(m||1))); const f=m/p; return (f<=2?0.5:f<=5?1:2)*p;};
-  const ys_=nice(ymax-ymin), xs_=nice(xmax-xmin);
-  const fmtv=v=>Math.abs(v)>=1000?v.toLocaleString(undefined,{maximumFractionDigits:0}):(+v.toPrecision(4)).toString();
-  let o=`<svg width="100%" viewBox="0 0 ${w} ${hgt}" role="img" aria-label="Training loss per client and global average">`;
-  if(LOG){ for(let e=lmin;e<=lmax;e++){ const v=Math.pow(10,e); o+=`<line class="gridl" x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${L-6}" y="${Y(v)+3}" text-anchor="end">${fmtv(v)}</text>`; } }
-  else for(let v=Math.ceil(ymin/ys_)*ys_; v<=ymax+1e-9; v+=ys_) o+=`<line class="gridl" x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${L-6}" y="${Y(v)+3}" text-anchor="end">${fmtv(v)}</text>`;
-  for(let v=Math.ceil(xmin/xs_)*xs_; v<=xmax+1e-9; v+=xs_) o+=`<text class="tick" x="${X(v)}" y="${hgt-B+15}" text-anchor="middle">${v}</text>`;
-  o+=`<line class="axis" x1="${L}" x2="${w-R}" y1="${hgt-B}" y2="${hgt-B}"/><text x="${w-R}" y="${hgt-2}" text-anchor="end">${run.x_label||'step'}</text>`+(LOG?`<text x="${L}" y="${T+2}" dx="6" dy="8" style="fill:var(--ink-3)">log scale</text>`:'');
-  const path=pts=>{ let d='', pen=false; for(const p of pts){ if(!p){pen=false;continue;} if(p[0]>trainMax) break; d+=(pen?' L':' M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1); pen=true; } return d.trim(); };
-  run.clients.forEach((c,i)=>{ o+=`<path class="cl${i===trainHot?' hot':''}" d="${path(c)}"/>`; });
-  const gc=`var(${M[rk]?colVar(rk):'--fl'})`;
-  o+=`<path d="${path(run.global)}" fill="none" stroke="${gc}" stroke-width="2.5" stroke-dasharray="6 4"/>`;
-  const gv=run.global.filter(p=>p[0]<=trainMax); if(gv.length){ const e=gv[gv.length-1]; o+=`<circle cx="${X(e[0])}" cy="${Y(e[1])}" r="4" fill="${gc}"/>`; }
-  o+=`<line class="xh" y1="${T}" y2="${hgt-B}" stroke="var(--ink-3)" visibility="hidden"/><rect class="hit" x="${L}" y="${T}" width="${w-L-R}" height="${hgt-T-B}" fill="transparent"/></svg>`;
-  box.innerHTML=o;
-  const cur=Math.min(trainMax,xmax);
-  $('trainStep').textContent = `${run.x_label||'step'} ${Math.round(cur)} / ${xmax}`;
-  $('trainLegend').innerHTML = `<span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--ink-3)" stroke-width="1.5"/></svg>Each thin line is one client (${run.clients.length} clients, training in turn); hover to pick one out</span><span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${gc}" stroke-width="2.5" stroke-dasharray="6 4"/></svg>Global average</span>`;
-  $('trainNote').innerHTML = (run.note||'') + ' Recorded during training; Replay redraws it as it happened.';
-  const tip=tipper(box), hit=box.querySelector('.hit'), xh=box.querySelector('.xh');
-  hit.addEventListener('mousemove',e=>{ const bb=box.querySelector('svg').getBoundingClientRect(); const sc=w/bb.width; const mx=(e.clientX-bb.left)*sc, my=(e.clientY-bb.top)*sc;
-    const step=xmin+(mx-L)/(w-L-R)*(xmax-xmin);
-    let best=-1,bd=1e9,bv=null; run.clients.forEach((c,i)=>{ let q=null; for(const p of c){ if(!p) continue; if(p[0]<=step) q=p; else break; } if(q&&q[0]<=trainMax){ const d=Math.abs(Y(q[1])-my); if(d<bd){bd=d;best=i;bv=q;} } });
-    let g=null; for(const p of run.global){ if(p[0]<=step&&p[0]<=trainMax) g=p; }
-    xh.setAttribute('x1',mx); xh.setAttribute('x2',mx); xh.setAttribute('visibility','visible');
-    box.querySelectorAll('.cl').forEach((el,i)=>el.classList.toggle('hot',i===best)); trainHot=best;
-    placeTip(box,tip,`${run.x_label||'Step'} <b>${Math.round(step)}</b><br>${best>=0?`client_${best}: <b>${fmtv(bv[1])}</b><br>`:''}${g?`Global average: <b>${fmtv(g[1])}</b>`:''}`, mx/sc, my/sc); });
-  hit.addEventListener('mouseleave',()=>{ tip.hidden=true; xh.setAttribute('visibility','hidden'); trainHot=-1; box.querySelectorAll('.cl').forEach(el=>el.classList.remove('hot')); });
-}
-$('replayBtn').addEventListener('click',()=>{ const [,run]=trainRun(); if(!run) return; const xmax=Math.max(...run.global.map(p=>p[0]),...run.clients.flat().filter(Boolean).map(p=>p[0]));
-  cancelAnimationFrame(trainAnim); const dur=matchMedia('(prefers-reduced-motion: reduce)').matches?0:6000; const t0=performance.now();
-  const tick=now=>{ const f=dur?Math.min(1,(now-t0)/dur):1; trainMax=f*xmax; renderTraining(); if(f<1) trainAnim=requestAnimationFrame(tick); else { trainMax=Infinity; renderTraining(); } };
-  trainAnim=requestAnimationFrame(tick); });
-
 /* ---------- table ---------- */
 if(D.meta.scene_banner){ $('banner').hidden=false; $('banner').innerHTML=D.meta.scene_banner; }
 function renderTable(){
@@ -749,7 +666,7 @@ function renderTable(){
 
 
 function renderOverview(){
-  $('ovDial').innerHTML = D.lambda_stops.filter(st=>st.model).map(st=>`<button type="button" data-model="${st.model}" aria-pressed="${state.model===st.model}">${st.model==='fl'?'Off':'On (λ = 0.5)'}</button>`).join('');
+  $('modelSelect').innerHTML = MKEYS.map(key=>`<button type="button" data-model="${key}" aria-pressed="${state.model===key}">${M[key].short}</button>`).join('');
   $('ovData').innerHTML = 'Cameras filmed traffic on US-101 in Los Angeles and I-80 near Berkeley (NGSIM). We know each car\'s path, second by second.';
   const m=M[state.model];
   $('ovAlgoT').textContent = state.model==='fl' ? 'Standard model (no hiding)' : 'TAPPFL (trained to hide location)';
@@ -760,9 +677,9 @@ function renderOverview(){
   $('ovTrain').textContent = D.training_summary || 'Per-round curves';
 }
 document.addEventListener('click',e=>{ const n=e.target.closest('[data-jump]'); if(!n||e.target.closest('button[data-model]')) return; const t=$(n.dataset.jump); if(!t) return; t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'center'}); });
-function updateAll(){ renderOverview(); renderControls(); renderSceneText(); renderUtility(); renderAttack(); renderGrids(); renderAdvantage(); renderScatter(); renderTraining(); }
+function updateAll(){ renderOverview(); renderControls(); renderSceneText(); renderUtility(); renderAttack(); renderGrids(); renderAdvantage(); renderScatter(); }
 $('srcBadge').innerHTML = `<i></i>${D.meta.badge||'Precomputed results'}`;
-let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(()=>{renderAdvantage(); renderScatter(); renderTraining();},120);});
+let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(()=>{renderAdvantage(); renderScatter();},120);});
 window.addEventListener('message', event => {
   if (event.source !== window.parent || event.origin !== window.location.origin) return;
   if (event.data?.type !== 'pair:theme') return;
@@ -775,5 +692,9 @@ updateAll(); fitCanvas(); renderSceneText();
 })();
 </script>
 
+<script type="module">
+/*__TRAINING_CHART__*/
+mountTrainingChart(document.getElementById("trainChart"), JSON.parse(document.getElementById("pg-data").textContent).train_clients?.runs);
+</script>
 </body>
 </html>

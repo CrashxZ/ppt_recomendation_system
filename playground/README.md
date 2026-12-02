@@ -1,8 +1,17 @@
 # PAIR Privacy-Utility Playground
 
 Interactive, precomputed Standard FL and TAPPFL results for NGSIM US-101 and I-80.
-The demo includes 36 traffic scenes, trajectory playback, highway inference
+The default demo includes five traffic scenes, trajectory playback, highway inference
 probabilities, attack accuracy, utility comparisons, and per-client training curves.
+Playback groups left and right shifts together. The default demo keeps the
+lowest worst-model five-second ADE examples for keep lane and shift left.
+It also includes all three supplied vehicles from `selected_demo_scenes.json`,
+with vehicle 1946 assigned to the right-shift demo slot.
+The training chart shows the Standard FL run followed by TAPPFL from an FL
+checkpoint. Select **Play loss** to follow the recorded global loss round by
+round. The scale selector applies to both phases and defaults to log. TAPPFL
+uses a signed log scale to accommodate negative and zero losses.
+
 These measurements are distinct from the PAIR portal's mock recommendation scores.
 
 ## Open the demo
@@ -29,6 +38,8 @@ are needed to view the demo.
 | Evaluation results with one car per batch | `playground_data_bs1.json` |
 | Exported per-client training histories | `training_clients.json` |
 | Conversion to the page's coordinate system and data schema | `convert.py` |
+| Shared training visualization | `trainingChart.js` |
+| Additional playback trajectories | `selected_demo_scenes.json` |
 | Training-curve downsampling and notes | `add_training.py` |
 | JSON embedding in the HTML template | `assemble.py` |
 | Complete rebuild and copy into the portal's public assets | `build.py` |
