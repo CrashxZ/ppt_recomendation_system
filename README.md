@@ -77,7 +77,7 @@ TAPPFL experiments are integrated into the existing workflow:
 
 - **Recommendations:** the data → representation → utility/privacy overview,
   model selection, and the Standard FL → TAPPFL checkpoint timeline with per-client curves.
-- **Data Preview:** five selected keep-lane and lane-shift scenes, maneuver/vehicle selection,
+- **Data Preview:** curated keep-lane and lane-shift scenes, maneuver/vehicle selection,
   playback and scrubbing, trajectory errors, and per-vehicle highway inference.
 - **Tradeoffs:** measured privacy-utility points, attack accuracy versus majority
   guessing, detailed metrics, and the portal's illustrative Pareto comparison.

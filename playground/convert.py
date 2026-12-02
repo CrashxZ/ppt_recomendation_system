@@ -24,16 +24,12 @@ def joint_error(scene):
     return max(metrics[0] for metrics in scene['ref_err'].values())
 
 batched = 'batch_size_note' not in R['meta']
-directions = ('keep', 'left') if batched else ('keep', 'left', 'right')
+directions = ('keep', 'left', 'right')
 selected = [min((s for s in scenes if s['maneuver'] == direction), key=joint_error)
             for direction in directions]
 if batched:
     with open('selected_demo_scenes.json', encoding='utf-8') as extra:
-        for scene in json.load(extra):
-            if scene['id'] == 745168:
-                # Present vehicle 1946 in the demo's right-shift slot.
-                scene['maneuver'] = 'right'
-            selected.append(scene)
+        selected.extend(json.load(extra))
 
 D = base
 D['scenes'] = list({s['id']: s for s in selected}.values())
@@ -61,7 +57,7 @@ D['grid_note']=f"Majority guess means always answering I-80. In one fixed random
 D['training']=[]  # training section now built by add_training.py
 D['training_summary']='12 FL rounds · 12 TAPPFL rounds · 8 decoder rounds · 50 attacker epochs'
 D['meta']['sources']=D['meta']['sources']+[f"Training curves: W&B runs 9gtyuhc3 (FL), fwitybpv (TAPPFL), pjyj9gkr (decoder retrain).",
- "Playback uses selected NGSIM test scenes." + (" The right-shift demo uses supplied vehicle 1946." if batched else "")]
+ "Playback uses selected NGSIM test scenes with their recorded maneuver labels."]
 json.dump(D,open('data_real.json','w',encoding='utf-8'),separators=(',',':'))
 # sanity: my ADE/FDE vs theirs
 import math

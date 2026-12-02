@@ -1,12 +1,12 @@
 # PAIR Privacy-Utility Playground
 
 Interactive, precomputed Standard FL and TAPPFL results for NGSIM US-101 and I-80.
-The default demo includes five traffic scenes, trajectory playback, highway inference
+The default demo includes six traffic scenes, trajectory playback, highway inference
 probabilities, attack accuracy, utility comparisons, and per-client training curves.
 Playback groups left and right shifts together. The default demo keeps the
-lowest worst-model five-second ADE examples for keep lane and shift left.
-It also includes all three supplied vehicles from `selected_demo_scenes.json`,
-with vehicle 1946 assigned to the right-shift demo slot.
+lowest worst-model five-second ADE examples for keep lane, left shift, and right shift.
+It also includes all three supplied vehicles from `selected_demo_scenes.json`
+with their recorded maneuver labels.
 The training chart shows the Standard FL run followed by TAPPFL from an FL
 checkpoint. Select **Play loss** to follow the recorded global loss round by
 round. The scale selector applies to both phases and defaults to log. TAPPFL
