@@ -21,17 +21,3 @@ export function interpolate(times, points, time) {
   }
   return points[points.length - 1];
 }
-
-// A null separates sequential client-training blocks. Never join across that gap.
-export function linePath(points, x, y, maxStep = Infinity) {
-  let start = true;
-  return points.map((point) => {
-    if (!point || point[0] > maxStep) {
-      start = true;
-      return "";
-    }
-    const command = `${start ? "M" : "L"}${x(point[0])},${y(point[1])}`;
-    start = false;
-    return command;
-  }).join(" ");
-}

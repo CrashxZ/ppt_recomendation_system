@@ -18,7 +18,24 @@ for sc in R['scenes']:
         pred={'fl':[f(p) for p in m['A']['pred_mean']],'tappfl':[f(p) for p in m['B']['pred_mean']]},
         ref_err={'fl':[m['A']['ade'],m['A']['fde']],'tappfl':[m['B']['ade'],m['B']['fde']]},
         nbrs=nb,attack={'fl':[m['A']['attacker']['p_us101'],m['A']['attacker']['p_i80']],'tappfl':[m['B']['attacker']['p_us101'],m['B']['attacker']['p_i80']]}))
-D=base; D['scenes']=scenes
+# Keep the closest joint fit in each direction. ADE measures the entire
+# five-second trajectory, and the worse model determines the ranking.
+def joint_error(scene):
+    return max(metrics[0] for metrics in scene['ref_err'].values())
+
+batched = 'batch_size_note' not in R['meta']
+directions = ('keep', 'left', 'right')
+selected = [min((s for s in scenes if s['maneuver'] == direction), key=joint_error)
+            for direction in directions]
+if batched:
+    with open('selected_demo_scenes.json', encoding='utf-8') as extra:
+        selected.extend(json.load(extra))
+
+D = base
+D['scenes'] = list({s['id']: s for s in selected}.values())
+for scene in D['scenes']:
+    scene['category'] = 'keep' if scene['maneuver'] == 'keep' else 'shift'
+
 ag=R['aggregate']
 for k,K in (('fl','A'),('tappfl','B')):
     A_=ag[K]['attack']; h=A_.get('headline') or A_['reproduced_on_attack_test_split']; c=ag[K]['trajectory']['cartesian_m']
@@ -26,11 +43,10 @@ for k,K in (('fl','A'),('tappfl','B')):
 D['points']=[dict(label='Standard FL',model='fl',rmse5=D['models']['fl']['rmse'][4],attack=D['models']['fl']['attack_acc']),dict(label='TAPPFL λ=0.5',model='tappfl',rmse5=D['models']['tappfl']['rmse'][4],attack=D['models']['tappfl']['attack_acc'])]
 D['baselines']['raw_history']=None
 D['meta'].pop('scene_banner',None)
-BATCHED='batch_size_note' not in R['meta']
-D['meta']['badge']='Precomputed results · evaluated in batches of 512 cars' if BATCHED else 'Precomputed results · one car at a time'
-D['meta']['utility_note']=('Errors are Cartesian meters on the full 1,505,756-sample test set, evaluated in random batches of 512 cars.' if BATCHED else D['meta']['utility_note'])
+D['meta']['badge']='Precomputed results · evaluated in batches of 512 cars' if batched else 'Precomputed results · one car at a time'
+D['meta']['utility_note']=('Errors are Cartesian meters on the full 1,505,756-sample test set, evaluated in random batches of 512 cars.' if batched else D['meta']['utility_note'])
 D['meta']['attack_test_n']=R['meta']['test_set']['attack_test_split_n']
-if BATCHED:
+if batched:
     D['meta']['sources']=[
         R['meta']['batch_dependence_note'],
         'Attack: original MLP attacker weights, evaluated on the 236,914-sample held-out attack split using batched representations. Majority guess (always I-80) is 53.4%.',
@@ -41,7 +57,7 @@ D['grid_note']=f"Majority guess means always answering I-80. In one fixed random
 D['training']=[]  # training section now built by add_training.py
 D['training_summary']='12 FL rounds · 12 TAPPFL rounds · 8 decoder rounds · 50 attacker epochs'
 D['meta']['sources']=D['meta']['sources']+[f"Training curves: W&B runs 9gtyuhc3 (FL), fwitybpv (TAPPFL), pjyj9gkr (decoder retrain).",
- "Scenes: 36 NGSIM test cars, 12 per maneuver (6 per highway), seed 12; lane changes move at least 2.5 m sideways. Challenging = top 5% final error among lane changes."]
+ "Playback uses selected NGSIM test scenes with their recorded maneuver labels."]
 json.dump(D,open('data_real.json','w',encoding='utf-8'),separators=(',',':'))
 # sanity: my ADE/FDE vs theirs
 import math

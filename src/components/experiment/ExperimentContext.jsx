@@ -3,7 +3,7 @@ import experiment from "../../../playground/data_real.json";
 
 const ExperimentContext = createContext(null);
 
-export const maneuvers = { keep: "Keep lane", left: "Change left", right: "Change right" };
+export const maneuvers = { keep: "Keep lane", left: "Lane shift · left", right: "Lane shift · right" };
 export const percent = (value) => `${(value * 100).toFixed(1)}%`;
 export const modelColor = (model) => model === "fl" ? "var(--accent)" : "var(--signal)";
 
@@ -26,13 +26,7 @@ export function useExperiment() {
 
 export function ExperimentControls({ scenes = false }) {
   const { data, model, setModel, horizon, setHorizon, scene, setSceneId, compare, setCompare } = useExperiment();
-  const available = data.scenes.filter((item) => item.maneuver === scene.maneuver);
-
-  function showChallenge() {
-    const examples = data.scenes.filter((item) => item.challenging);
-    const current = examples.findIndex((item) => item.id === scene.id);
-    setSceneId(examples[(current + 1) % examples.length].id);
-  }
+  const available = data.scenes.filter((item) => item.category === scene.category);
 
   return (
     <div className="experiment-controls">
@@ -41,7 +35,7 @@ export function ExperimentControls({ scenes = false }) {
         <div className="experiment-segments" role="group" aria-label="Representation">
           {data.model_order.map((key) => (
             <button key={key} type="button" aria-pressed={model === key} onClick={() => setModel(key)}>
-              {data.models[key].short}{key === "tappfl" ? " · λ = 0.5" : ""}
+              {data.models[key].short}
             </button>
           ))}
         </div>
@@ -54,20 +48,20 @@ export function ExperimentControls({ scenes = false }) {
       </label>
       {scenes && <>
         <label className="experiment-select">Maneuver
-          <select aria-label="Maneuver" value={scene.maneuver} onChange={(event) => setSceneId(data.scenes.find((item) => item.maneuver === event.target.value).id)}>
-            {Object.entries(maneuvers).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <select aria-label="Maneuver" value={scene.category} onChange={(event) => setSceneId(data.scenes.find((item) => item.category === event.target.value).id)}>
+            <option value="keep">Keep lane</option>
+            <option value="shift">Lane shift</option>
           </select>
         </label>
         <label className="experiment-select">Recorded vehicle
           <select aria-label="Recorded vehicle" value={scene.id} onChange={(event) => setSceneId(Number(event.target.value))}>
-            {available.map((item, index) => <option key={item.id} value={item.id}>{index + 1} / {available.length} · {item.loc} · #{item.veh_id}{item.challenging ? " · challenging" : ""}</option>)}
+            {available.map((item, index) => <option key={item.id} value={item.id}>{index + 1} / {available.length} · {item.loc} · #{item.veh_id}{item.category === "shift" ? ` · ${item.maneuver}` : ""}</option>)}
           </select>
         </label>
         <label className="experiment-checkbox">
           <input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
           Compare both models
         </label>
-        <button type="button" className="secondary-button compact-button" onClick={showChallenge}>Show challenging example</button>
       </>}
     </div>
   );

@@ -10,6 +10,8 @@ def assemble(template: Path, data: Path, output: Path) -> None:
     marker = "/*__DATA__*/"
     if text.count(marker) != 1:
         raise ValueError("The template must contain exactly one data marker")
+    chart = Path(__file__).with_name("trainingChart.js").read_text(encoding="utf-8")
+    text = text.replace("/*__TRAINING_CHART__*/", chart)
     payload = json.dumps(
         json.loads(data.read_text(encoding="utf-8")), separators=(",", ":")
     ).replace("</", "<\\/")

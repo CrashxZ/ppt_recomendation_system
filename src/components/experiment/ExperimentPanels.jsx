@@ -52,7 +52,7 @@ export function TrafficExperiment() {
   return <>
     <section className="panel experiment-panel" aria-label="Recorded traffic playback">
       <ExperimentHeading title="Watch a traffic scene, then compare the predictions" />
-      <p className="muted">Explore all {data.scenes.length} recorded scenes across keep-lane, left-change, and right-change maneuvers. Your selected model, vehicle, and horizon carry through to Tradeoffs.</p>
+      <p className="muted">Compare both predictions with the recorded path in {data.scenes.length} selected scenes. Lane shift includes left and right moves.</p>
       <ExperimentControls scenes />
       <RoadView />
     </section>

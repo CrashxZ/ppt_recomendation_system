@@ -76,8 +76,8 @@ Use the demo credentials displayed on the login screen. Recorded Standard FL and
 TAPPFL experiments are integrated into the existing workflow:
 
 - **Recommendations:** the data → representation → utility/privacy overview,
-  model selection, and expandable per-client training curves.
-- **Data Preview:** all 36 recorded traffic scenes, maneuver/vehicle selection,
+  model selection, and the Standard FL → TAPPFL checkpoint timeline with per-client curves.
+- **Data Preview:** curated keep-lane and lane-shift scenes, maneuver/vehicle selection,
   playback and scrubbing, trajectory errors, and per-vehicle highway inference.
 - **Tradeoffs:** measured privacy-utility points, attack accuracy versus majority
   guessing, detailed metrics, and the portal's illustrative Pareto comparison.
