@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "mia_metric": {
-    "name": "UNSPECIFIED",
-    "lower_is_better": null,
-    "notes": "Set metric name, scoring range, direction, evaluation protocol; do not treat MIA score as formal differential privacy budget."
+    "name": "MIA ROC-AUC",
+    "lower_is_better": true,
+    "random_guess_baseline": 0.5,
+    "notes": "Membership inference ROC-AUC (attack score convention must be consistent across datasets and settings). AUC near 0.5 indicates chance-level separation; this is not a formal differential privacy guarantee. Verify attack method and evaluation population before publication."
   },
   "datasets": {
     "ngsim-i80": {
@@ -20,11 +21,12 @@
           "density": "ngsim-i80/nonprivate/synthetic_density.png",
           "csv": "ngsim-i80/nonprivate/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.02780540766679437,
-            "pattern_error": 0.016193163938161174,
-            "trip_error": 0.001818472031787018,
-            "length_error": 0.001927225531904163
+            "mia": 0.584,
+            "density_error": 0.0394459,
+            "pattern_error": 0.006948,
+            "trip_error": 0.0039015,
+            "length_error": 0.0038892,
+            "tpr_at_fpr_005": 0.06
           }
         },
         "private": {
@@ -34,11 +36,12 @@
           "density": "ngsim-i80/private/synthetic_density.png",
           "csv": "ngsim-i80/private/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.03027457233263133,
-            "pattern_error": 0.0365806246339488,
-            "trip_error": 0.002795675422174635,
-            "length_error": 0.00516210592481679
+            "mia": 0.531,
+            "density_error": 0.040436,
+            "pattern_error": 0.025923,
+            "trip_error": 0.0032367,
+            "length_error": 0.003719,
+            "tpr_at_fpr_005": 0.033
           }
         }
       }
@@ -57,11 +60,12 @@
           "density": "ngsim-us101/nonprivate/synthetic_density.png",
           "csv": "ngsim-us101/nonprivate/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.0075293148233846335,
-            "pattern_error": 0.19065872307907025,
-            "trip_error": 0.002616013311385901,
-            "length_error": 0.00257275972081163
+            "mia": 0.536,
+            "density_error": 0.01154948,
+            "pattern_error": 0.206579,
+            "trip_error": 0.00285091,
+            "length_error": 0.0029224,
+            "tpr_at_fpr_005": 0.073
           }
         },
         "private": {
@@ -71,11 +75,12 @@
           "density": "ngsim-us101/private/synthetic_density.png",
           "csv": "ngsim-us101/private/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.009138106856570306,
-            "pattern_error": 0.2097147739325274,
-            "trip_error": 0.002626237044158209,
-            "length_error": 0.010300924073505134
+            "mia": 0.504,
+            "density_error": 0.0138757,
+            "pattern_error": 0.2106064,
+            "trip_error": 0.00410935,
+            "length_error": 0.01378908,
+            "tpr_at_fpr_005": 0.033
           }
         }
       }
@@ -94,11 +99,12 @@
           "density": "iot/nonprivate/synthetic_density.png",
           "csv": "iot/nonprivate/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.08380874122112586,
-            "pattern_error": 0.016788715158699705,
-            "trip_error": 0.002275329155118225,
-            "length_error": 0.0026072178210799395
+            "mia": 0.562,
+            "density_error": 0.0981,
+            "pattern_error": 0.023516,
+            "trip_error": 0.00374,
+            "length_error": 0.004075,
+            "tpr_at_fpr_005": 0.107
           }
         },
         "private": {
@@ -108,14 +114,21 @@
           "density": "iot/private/synthetic_density.png",
           "csv": "iot/private/synthetic.csv",
           "metrics": {
-            "mia": null,
-            "density_error": 0.08320037839015153,
-            "pattern_error": 0.01772978908274549,
-            "trip_error": 0.0029572174081996688,
-            "length_error": 0.05739248020188791
+            "mia": 0.535,
+            "density_error": 0.102186,
+            "pattern_error": 0.022279,
+            "trip_error": 0.002843,
+            "length_error": 0.057519,
+            "tpr_at_fpr_005": 0.047
           }
         }
       }
     }
+  },
+  "tpr_at_fpr_005_metric": {
+    "name": "TPR @ FPR = 0.05",
+    "fpr_threshold": 0.05,
+    "lower_is_better": true,
+    "notes": "True-positive rate of the membership inference attack at a 5% false-positive rate. Must be computed from the same scores and attack direction as the reported ROC-AUC. Values transcribed from handwritten results."
   }
 }
