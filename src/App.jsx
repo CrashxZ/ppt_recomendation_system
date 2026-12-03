@@ -26,14 +26,40 @@ const steps = [
 
 const metricGuideById = Object.fromEntries(metricGuides.map((metric) => [metric.id, metric]));
 const datasetDemos = {
-  iot: "dp-synthetic",
-  "ngsim-i80": "ppfl",
-  "ngsim-us101": "ppfl",
+  iot: ["dp-synthetic"],
+  "ngsim-i80": ["ppfl", "dp-synthetic"],
+  "ngsim-us101": ["ppfl", "dp-synthetic"],
 };
 
 function supportsDataset(technique, datasetId) {
   return !["dp-synthetic", "ppfl"].includes(technique.id) ||
-    datasetDemos[datasetId] === technique.id;
+    datasetDemos[datasetId]?.includes(technique.id);
+}
+
+function demoPath(path, synthetic) {
+  return synthetic ? `${path}?technique=dp-synthetic` : path;
+}
+
+function useDemoSelection(datasetId) {
+  const { search } = useLocation();
+  const showFederated = datasetDemos[datasetId]?.includes("ppfl");
+  return {
+    showFederated,
+    syntheticSelected: !showFederated || new URLSearchParams(search).get("technique") === "dp-synthetic",
+  };
+}
+
+function DemoNavigation({ path, syntheticSelected }) {
+  return (
+    <nav className="panel tp-action-row" aria-label="Experiment technique">
+      <Link className={syntheticSelected ? "secondary-button compact-button" : "tp-download-link"} to={path} aria-current={!syntheticSelected ? "page" : undefined}>
+        Federated learning
+      </Link>
+      <Link className={syntheticSelected ? "tp-download-link" : "secondary-button compact-button"} to={demoPath(path, true)} aria-current={syntheticSelected ? "page" : undefined}>
+        DP synthetic trajectories
+      </Link>
+    </nav>
+  );
 }
 
 function scoreTechniqueForDisplay(technique, weights) {
@@ -179,7 +205,7 @@ function ProtectedApp(props) {
             }
           />
           <Route path="/playground" element={<Navigate to="/recommendations" replace />} />
-          <Route path="/trajectory-playground" element={<Navigate to="/preview" replace />} />
+          <Route path="/trajectory-playground" element={<Navigate to={demoPath("/preview", true)} replace />} />
         </Routes>
       </Shell>
     </ExperimentProvider>
@@ -598,7 +624,7 @@ function RecommendationsPage({ profile, activeDataset, weights, weightedResults 
   const displayResults = useMemo(() => {
     const results = [...weightedResults];
 
-    [datasetDemos[activeDataset.id]].forEach((techniqueId) => {
+    (datasetDemos[activeDataset.id] ?? []).forEach((techniqueId) => {
       if (results.some((technique) => technique.id === techniqueId)) {
         return;
       }
@@ -664,7 +690,7 @@ function RecommendationsPage({ profile, activeDataset, weights, weightedResults 
             <p>{technique.summary}</p>
 
             {technique.id === "dp-synthetic" && (
-              <Link className="experiment-text-link" to="/preview">Inspect recorded IoT synthetic trajectories →</Link>
+              <Link className="experiment-text-link" to={demoPath("/preview", true)}>Inspect synthetic trajectories for {activeDataset.label} →</Link>
             )}
             {technique.id === "ppfl" ? <Link className="experiment-text-link" to="/preview">Inspect recorded FL traffic predictions →</Link> : null}
 
@@ -714,14 +740,15 @@ function RecommendationsPage({ profile, activeDataset, weights, weightedResults 
         </button>
       </div>
 
-      {datasetDemos[activeDataset.id] === "ppfl" && <ExperimentOverview />}
+      {datasetDemos[activeDataset.id]?.includes("ppfl") && <ExperimentOverview />}
     </section>
   );
 }
 
 function PreviewPage({ profile, activeDataset, weightedResults }) {
   const navigate = useNavigate();
-  const syntheticSelected = datasetDemos[activeDataset.id] === "dp-synthetic";
+  const { showFederated, syntheticSelected } = useDemoSelection(activeDataset.id);
+  const tradeoffPath = demoPath("/tradeoffs", syntheticSelected);
   return (
     <section className="page">
       <div className="page-header">
@@ -729,7 +756,7 @@ function PreviewPage({ profile, activeDataset, weightedResults }) {
           <span className="eyebrow">Data preview</span>
           <h1>{syntheticSelected ? "Explore real and synthetic trajectories." : "See how a traffic trajectory becomes a prediction."}</h1>
         </div>
-        <button onClick={() => navigate("/tradeoffs")}>
+        <button onClick={() => navigate(tradeoffPath)}>
           Continue to tradeoffs
         </button>
       </div>
@@ -738,12 +765,13 @@ function PreviewPage({ profile, activeDataset, weightedResults }) {
         <div><strong>Application</strong><p>{profile.application}</p></div>
         <div><strong>Top candidate</strong><p>{weightedResults[0]?.name ?? "No match"}</p></div>
       </div>
+      {showFederated && <DemoNavigation path="/preview" syntheticSelected={syntheticSelected} />}
       {syntheticSelected
         ? <TrajectoryPlayground profile={profile} mode="preview" />
         : <TrafficExperiment />}
       <div className="experiment-section-footer">
         <Link className="experiment-text-link" to="/recommendations">← Back to recommendations</Link>
-        <Link className="experiment-text-link" to="/tradeoffs">
+        <Link className="experiment-text-link" to={tradeoffPath}>
           Review privacy and utility tradeoffs →
         </Link>
       </div>
@@ -751,7 +779,7 @@ function PreviewPage({ profile, activeDataset, weightedResults }) {
   );
 }
 function TradeoffPage({ profile, paretoResults, weightedResults }) {
-  const syntheticSelected = datasetDemos[profile.datasetId] === "dp-synthetic";
+  const { showFederated, syntheticSelected } = useDemoSelection(profile.datasetId);
   return (
     <section className="page">
       <div className="page-header">
@@ -792,10 +820,11 @@ function TradeoffPage({ profile, paretoResults, weightedResults }) {
         </div>
       </div>
 
+      {showFederated && <DemoNavigation path="/tradeoffs" syntheticSelected={syntheticSelected} />}
       {!syntheticSelected && <ExperimentTradeoffs />}
       {syntheticSelected && <TrajectoryPlayground profile={profile} mode="tradeoffs" />}
 
-      <div className="experiment-section-footer"><Link className="experiment-text-link" to="/preview">← Back to data preview</Link><Link className="experiment-text-link" to="/preferences">Adjust recommendation priorities →</Link></div>
+      <div className="experiment-section-footer"><Link className="experiment-text-link" to={demoPath("/preview", syntheticSelected)}>← Back to data preview</Link><Link className="experiment-text-link" to="/preferences">Adjust recommendation priorities →</Link></div>
     </section>
   );
 }
