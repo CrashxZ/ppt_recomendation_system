@@ -13,7 +13,8 @@ const DATASETS = [
   { id: "iot", label: "IoT" },
 ];
 const METRICS = [
-  { key: "mia", label: "MIA score", category: "Privacy" },
+  { key: "mia", label: "MIA ROC-AUC", category: "Privacy" },
+  { key: "tpr_at_fpr_005", label: "TPR @ 5% FPR", category: "Privacy" },
   { key: "density_error", label: "Density error", category: "Utility" },
   { key: "pattern_error", label: "Pattern error", category: "Utility" },
   { key: "trip_error", label: "Trip error", category: "Utility" },
@@ -68,7 +69,7 @@ function MetricBars({ records, metric }) {
           <span className="tp-bar-value">{item.value === null ? "—" : fmt(item.value)}</span>
         </div>
       ))}
-      <small>{metric.key === "mia" ? "Scores closer to 0.5 indicate stronger privacy (random guessing)." : "Lower error indicates better fidelity."}</small>
+      <small>{metric.key === "mia" ? "ROC-AUC near 0.5 suggests an attack close to random guessing." : metric.key === "tpr_at_fpr_005" ? "Lower TPR at a fixed 5% false-positive rate means fewer members detected by this attack." : "Lower error indicates better fidelity."}</small>
     </div>
   );
 }
@@ -103,10 +104,10 @@ export default function TrajectoryPlayground({ profile, setProfile, mode = "stan
   const comparablePrivacy = miaMeta.lower_is_better === true && !!miaMeta.name && miaMeta.name !== "UNSPECIFIED";
   const selectedMetrics = selection?.metrics ?? {};
   const validMetrics = METRICS.filter((metric) => valueOf(selectedMetrics[metric.key]) !== null).length;
-  const utilityMetrics = METRICS.slice(1);
+  const utilityMetrics = METRICS.filter((metric) => metric.category === "Utility");
   const tradeoffReady = comparablePrivacy && LEVELS.every((level) => {
     const record = records?.[level.id]?.metrics;
-    return valueOf(record?.mia) !== null && utilityMetrics.every((m) => valueOf(record?.[m.key]) !== null);
+    return valueOf(record?.mia) !== null && valueOf(record?.tpr_at_fpr_005) !== null && utilityMetrics.every((m) => valueOf(record?.[m.key]) !== null);
   });
   const tradeoffPoints = useMemo(() => {
     if (!tradeoffReady) return [];
@@ -195,13 +196,8 @@ export default function TrajectoryPlayground({ profile, setProfile, mode = "stan
         <MediaCard key={`real-${datasetId}`} title="Real density" src={realDensity} type="image" alt="Real trajectory density map" />
         <MediaCard key={`synthetic-${datasetId}-${privacyId}`} title="Synthetic density" src={syntheticDensity} type="image" alt="Synthetic trajectory density map" />
       </div>
-      <div className="panel tp-download">
-        <div><h3>Synthetic trajectory dataset</h3><p className="muted">Download the CSV for the selected dataset and privacy setting.</p></div>
-        {csvUrl ? (
-          <a href={csvUrl} download className="tp-download-link" target="_blank" rel="noreferrer">Download synthetic CSV ↓</a>
-        ) : <span className="tp-chip">CSV not added yet</span>}
-      </div>
-      <div className="tp-section-head"><h2>Measured evaluation</h2><span className="muted">{validMetrics} of 5 scores supplied for this configuration</span></div>
+
+      <div className="tp-section-head"><h2>Measured evaluation</h2></div>
       <div className="tp-metric-grid">
         {METRICS.map((metric) => <div className="tp-metric" key={metric.key}>
           <span>{metric.category}</span><strong>{metric.label}</strong><b>{fmt(selectedMetrics[metric.key])}</b>
