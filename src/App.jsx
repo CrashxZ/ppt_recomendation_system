@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { ExperimentProvider } from "./components/experiment/ExperimentContext";
 import { ExperimentOverview, ExperimentTradeoffs, TrafficExperiment } from "./components/experiment/ExperimentPanels";
@@ -310,6 +310,7 @@ function Shell({ children, profile, activeDataset, onLogout, theme, onToggleThem
 
 function OnboardingPage({ profile, setProfile, activeDataset }) {
   const navigate = useNavigate();
+  const importDialog = useRef(null);
 
   return (
     <section className="page">
@@ -324,6 +325,23 @@ function OnboardingPage({ profile, setProfile, activeDataset }) {
       <div className="grid two-column">
         <div className="panel">
           <h3>Dataset onboarding</h3>
+          <button type="button" className="secondary-button import-trigger" onClick={() => importDialog.current.showModal()}>
+            Import data
+          </button>
+          <dialog ref={importDialog} className="panel import-dialog" aria-labelledby="import-dialog-title">
+            <form method="dialog" className="stack">
+              <h3 id="import-dialog-title">Link to database</h3>
+              <p className="muted">Demo only. No data will be imported.</p>
+              <label>
+                Database link
+                <input type="text" placeholder="Enter database link" />
+              </label>
+              <div className="import-dialog-actions">
+                <button className="secondary-button compact-button" value="cancel">Cancel</button>
+                <button value="import">Import</button>
+              </div>
+            </form>
+          </dialog>
           <div className="stack">
             <label>
               Dataset
