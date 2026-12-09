@@ -52,15 +52,15 @@ function MediaCard({ title, src, type, alt }) {
   );
 }
 
-const iotPrivacyRanges = {
-  mia: [0.50, 0.57],
-  tpr_at_fpr_005: [0.04, 0.12],
+const privacyZoomRanges = {
+  mia: [0.50, 0.59],
+  tpr_at_fpr_005: [0.03, 0.11],
 };
 
-function MetricBars({ records, metric, datasetId }) {
+function MetricBars({ records, metric }) {
   const items = LEVELS.map((level) => ({ ...level, value: valueOf(records?.[level.id]?.metrics?.[metric.key]) }));
   const highest = Math.max(0, ...items.map((item) => item.value ?? 0));
-  const zoomRange = datasetId === "iot" ? iotPrivacyRanges[metric.key] : undefined;
+  const zoomRange = privacyZoomRanges[metric.key];
   const useZoom = zoomRange && items.some((item) => item.value !== null) &&
     items.every(({ value }) => value === null || (value >= zoomRange[0] && value <= zoomRange[1]));
   const [min, max] = useZoom ? zoomRange : [0, highest];
@@ -223,7 +223,7 @@ export default function TrajectoryPlayground({ profile, setProfile, mode = "stan
             <th>{level.label}</th>{METRICS.map((m) => <td key={m.key}>{valueOf(records?.[level.id]?.metrics?.[m.key]) === null ? "—" : fmt(records[level.id].metrics[m.key])}</td>)}</tr>)}</tbody>
         </table>
       </div>
-      <div className="tp-bar-grid">{METRICS.map((m) => <MetricBars key={m.key} metric={m} records={records} datasetId={datasetId} />)}</div>
+      <div className="tp-bar-grid">{METRICS.map((m) => <MetricBars key={m.key} metric={m} records={records} />)}</div>
 
       </>)}
       {mode === "standalone" && <div className="tp-action-row"><Link to="/tradeoffs?technique=dp-synthetic" className="tp-download-link">Synthetic data tradeoffs →</Link>
