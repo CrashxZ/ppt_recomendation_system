@@ -4,7 +4,7 @@ import "./trajectory.css";
 
 const ROOT = `${import.meta.env.BASE_URL}trajectory-playground/`;
 const LEVELS = [
-  { id: "nonprivate", label: "Non-private" },
+  { id: "nonprivate", label: "Non-noise" },
   { id: "private", label: "Private (DP σ = 0.1)" },
 ];
 const DATASETS = [
@@ -14,6 +14,7 @@ const DATASETS = [
 ];
 const METRICS = [
   { key: "mia", label: "MIA ROC-AUC", category: "Privacy" },
+  { key: "tpr_at_fpr_001", label: "TPR @ 1% FPR", category: "Privacy" },
   { key: "tpr_at_fpr_005", label: "TPR @ 5% FPR", category: "Privacy" },
   { key: "density_error", label: "Density error", category: "Utility" },
   { key: "pattern_error", label: "Pattern error", category: "Utility" },
@@ -55,19 +56,42 @@ function MediaCard({ title, src, type, alt }) {
 const privacyZoomRanges = {
   mia: [0.50, 0.59],
   tpr_at_fpr_005: [0.03, 0.11],
+  tpr_at_fpr_001: [0.00, 0.04],
 };
+
+// Pad both ends of a local utility range; round outward to readable ticks.
+// Equal values still receive a non-degenerate range. Errors are nonnegative.
+function utilityZoomRange(values) {
+  if (values.length !== LEVELS.length || values.some((v) => v < 0)) return null;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const span = high - low;
+  const padding = span > 0 ? span * 0.20 : Math.max(high * 0.10, 0.00001);
+  const step = 10 ** Math.floor(Math.log10(padding));
+  const min = Math.max(0, Math.floor((low - padding) / step) * step);
+  const max = Math.ceil((high + padding) / step) * step;
+  return { range: [min, max], digits: Math.max(4, -Math.floor(Math.log10(step))) };
+}
 
 function MetricBars({ records, metric }) {
   const items = LEVELS.map((level) => ({ ...level, value: valueOf(records?.[level.id]?.metrics?.[metric.key]) }));
   const highest = Math.max(0, ...items.map((item) => item.value ?? 0));
-  const zoomRange = privacyZoomRanges[metric.key];
+  const isUtility = metric.category === "Utility";
+  const utilityZoom = isUtility ? utilityZoomRange(items.map((item) => item.value).filter((v) => v !== null)) : null;
+  const zoomRange = isUtility ? utilityZoom?.range : privacyZoomRanges[metric.key];
+  const scaleDigits = utilityZoom?.digits ?? 2;
+  const nonNoise = items.find((item) => item.id === "nonprivate")?.value;
+  const privateValue = items.find((item) => item.id === "private")?.value;
+  const delta = nonNoise != null && privateValue != null ? privateValue - nonNoise : null;
+  const percent = delta !== null && nonNoise > 0 ? 100 * delta / nonNoise : null;
+  const signed = (v, digits) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}`;
   const useZoom = zoomRange && items.some((item) => item.value !== null) &&
     items.every(({ value }) => value === null || (value >= zoomRange[0] && value <= zoomRange[1]));
   const [min, max] = useZoom ? zoomRange : [0, highest];
   return (
     <div className="tp-bar-card">
       <strong>{metric.label}</strong>
-      {useZoom && <small>Zoomed scale (nonzero baseline): {min.toFixed(2)}–{max.toFixed(2)}</small>}
+      {useZoom && <small>Zoomed scale{min > 0 ? " (nonzero baseline)" : ""}: {min.toFixed(scaleDigits)}–{max.toFixed(scaleDigits)}</small>}
       {items.map((item) => (
         <div className="tp-bar-row" key={item.id}>
           <span>{item.label}</span>
@@ -79,7 +103,14 @@ function MetricBars({ records, metric }) {
           <span className="tp-bar-value">{item.value === null ? "—" : fmt(item.value)}</span>
         </div>
       ))}
-      <small>{metric.key === "mia" ? "ROC-AUC near 0.5 suggests an attack close to random guessing." : metric.key === "tpr_at_fpr_005" ? "Lower TPR at a fixed 5% false-positive rate means fewer members detected by this attack." : "Lower error indicates better fidelity."}</small>
+      {isUtility && delta !== null && (
+        <div className="tp-utility-delta">
+          <small>Change (private − non-noise)</small>
+          <strong>{signed(delta, 6)}{percent !== null && ` (${signed(percent, 1)}%)`}</strong>
+          <small>{delta < 0 ? "Lower error · better fidelity" : delta > 0 ? "Higher error · worse fidelity" : "No change in error"}</small>
+        </div>
+      )}
+      <small>{metric.key === "mia" ? "ROC-AUC near 0.5 suggests an attack close to random guessing." : metric.key === "tpr_at_fpr_001" ? "Lower TPR at a fixed 1% false-positive rate means fewer members detected by this attack." : metric.key === "tpr_at_fpr_005" ? "Lower TPR at a fixed 5% false-positive rate means fewer members detected by this attack." : "Lower error indicates better fidelity."}</small>
     </div>
   );
 }
@@ -184,9 +215,10 @@ export default function TrajectoryPlayground({ profile, setProfile, mode = "stan
                   ? ` · σ = ${selection.sigma}`
                   : " · σ not specified"}`
               : selection?.dp_enabled === false
-                ? "Non-private baseline"
+                ? "Non-noise"
                 : "Not configured"}
           </strong>
+          {selection?.dp_enabled === true && <small>Weak-but-sufficient DP</small>}
         </div>
 
       </div>
@@ -217,13 +249,25 @@ export default function TrajectoryPlayground({ profile, setProfile, mode = "stan
       {mode !== "preview" && (<>
       <div className="tp-section-head"><h2>Privacy–utility tradeoffs</h2><span className="muted">Compare both settings within {DATASETS.find((d) => d.id === datasetId)?.label}</span></div>
 
-      <div className="panel tp-table-wrap"><h3>All privacy configurations</h3>
-        <table className="tp-table"><thead><tr><th>Privacy setting</th>{METRICS.map((m) => <th key={m.key}>{m.label}</th>)}</tr></thead>
-          <tbody>{LEVELS.map((level) => <tr key={level.id} className={privacyId === level.id ? "tp-selected" : ""}>
-            <th>{level.label}</th>{METRICS.map((m) => <td key={m.key}>{valueOf(records?.[level.id]?.metrics?.[m.key]) === null ? "—" : fmt(records[level.id].metrics[m.key])}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
-      <div className="tp-bar-grid">{METRICS.map((m) => <MetricBars key={m.key} metric={m} records={records} />)}</div>
+      {["Privacy", "Utility"].map((category) => {
+        const metrics = METRICS.filter((m) => m.category === category);
+        return (
+          <section className="panel tp-tradeoff-panel" key={category} aria-label={`${category} metrics`}>
+            <div className="tp-section-head">
+              <h3>{category} metrics</h3>
+              <span className="muted">{category === "Privacy" ? "Membership inference attack evaluation" : "Synthetic trajectory fidelity"}</span>
+            </div>
+            <div className="tp-table-wrap">
+              <table className="tp-table"><thead><tr><th>Privacy setting</th>{metrics.map((m) => <th key={m.key}>{m.label}</th>)}</tr></thead>
+                <tbody>{LEVELS.map((level) => <tr key={level.id} className={privacyId === level.id ? "tp-selected" : ""}>
+                  <th>{level.label}</th>{metrics.map((m) => <td key={m.key}>{valueOf(records?.[level.id]?.metrics?.[m.key]) === null ? "—" : fmt(records[level.id].metrics[m.key])}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+            {category === "Utility" && <small className="muted">Each error uses its own local scale for the selected dataset. Compare values within a card, not bar lengths across cards.</small>}
+            <div className={`tp-bar-grid ${category === "Privacy" ? "tp-privacy-grid" : ""}`}>{metrics.map((m) => <MetricBars key={m.key} metric={m} records={records} />)}</div>
+          </section>
+        );
+      })}
 
       </>)}
       {mode === "standalone" && <div className="tp-action-row"><Link to="/tradeoffs?technique=dp-synthetic" className="tp-download-link">Synthetic data tradeoffs →</Link>
