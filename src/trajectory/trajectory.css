@@ -46,3 +46,11 @@
 .tp-error { color:var(--warn); }
 @media (max-width:1050px) { .tp-metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:760px) { .tp-settings,.tp-two-col,.tp-bar-grid { grid-template-columns:1fr; } .tp-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Group the tradeoff metrics without changing the playback or evaluation layout. */
+.tp-tradeoff-panel { display:grid; gap:1rem; min-width:0; }
+.tp-tradeoff-panel .tp-section-head { margin:0; flex-wrap:wrap; }
+.tp-tradeoff-panel h3 { margin:0; }
+.tp-utility-delta { display:grid; gap:.25rem; padding-top:.65rem; border-top:1px solid var(--line); }
+.tp-utility-delta strong { font-size:.9rem; font-variant-numeric:tabular-nums; }
+.tp-privacy-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 340px),1fr)); }

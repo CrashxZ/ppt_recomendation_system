@@ -26,7 +26,8 @@
             "pattern_error": 0.006948,
             "trip_error": 0.0039015,
             "length_error": 0.0038892,
-            "tpr_at_fpr_005": 0.06
+            "tpr_at_fpr_005": 0.06,
+            "tpr_at_fpr_001": 0.007
           }
         },
         "private": {
@@ -41,7 +42,8 @@
             "pattern_error": 0.025923,
             "trip_error": 0.0032367,
             "length_error": 0.003719,
-            "tpr_at_fpr_005": 0.033
+            "tpr_at_fpr_005": 0.033,
+            "tpr_at_fpr_001": 0.0
           }
         }
       }
@@ -65,7 +67,8 @@
             "pattern_error": 0.206579,
             "trip_error": 0.00285091,
             "length_error": 0.0029224,
-            "tpr_at_fpr_005": 0.073
+            "tpr_at_fpr_005": 0.073,
+            "tpr_at_fpr_001": 0.014
           }
         },
         "private": {
@@ -80,7 +83,8 @@
             "pattern_error": 0.2106064,
             "trip_error": 0.00410935,
             "length_error": 0.01378908,
-            "tpr_at_fpr_005": 0.033
+            "tpr_at_fpr_005": 0.033,
+            "tpr_at_fpr_001": 0.007
           }
         }
       }
@@ -104,7 +108,8 @@
             "pattern_error": 0.023516,
             "trip_error": 0.00374,
             "length_error": 0.004075,
-            "tpr_at_fpr_005": 0.107
+            "tpr_at_fpr_005": 0.107,
+            "tpr_at_fpr_001": 0.033
           }
         },
         "private": {
@@ -119,7 +124,8 @@
             "pattern_error": 0.022279,
             "trip_error": 0.002843,
             "length_error": 0.057519,
-            "tpr_at_fpr_005": 0.047
+            "tpr_at_fpr_005": 0.047,
+            "tpr_at_fpr_001": 0.02
           }
         }
       }
@@ -130,5 +136,11 @@
     "fpr_threshold": 0.05,
     "lower_is_better": true,
     "notes": "True-positive rate of the membership inference attack at a 5% false-positive rate. Must be computed from the same scores and attack direction as the reported ROC-AUC. Values transcribed from handwritten results."
+  },
+  "tpr_at_fpr_001_metric": {
+    "name": "TPR @ FPR = 0.01",
+    "fpr_threshold": 0.01,
+    "lower_is_better": true,
+    "notes": "True-positive rate at 1% false-positive rate, computed from the same attack scores and direction as ROC-AUC. Null indicates results not supplied."
   }
 }
